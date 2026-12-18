@@ -1,0 +1,74 @@
+name: build-nocturne-workers
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Worker image target to build"
+        required: true
+        default: "video"
+        type: choice
+        options:
+          - video
+          - image
+          - both
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build-video:
+    if: github.event_name == 'push' || inputs.target == 'video' || inputs.target == 'both'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.video
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository_owner }}/nocturne-worker-video:v1
+
+  build-image:
+    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'image' || inputs.target == 'both')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.image
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository_owner }}/nocturne-worker-image:v1

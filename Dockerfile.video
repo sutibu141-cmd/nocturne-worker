@@ -1,0 +1,41 @@
+# Nocturne video worker: ComfyUI + worker code + weights baked in.
+FROM ghcr.io/saladtechnologies/comfyui-api:latest
+
+LABEL org.opencontainers.image.source="https://github.com/sutibu141-cmd/nocturne-worker"
+
+COPY worker/ /opt/worker/
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -sf /usr/bin/ffmpeg /usr/local/bin/ffmpeg \
+ && ln -sf /usr/bin/ffprobe /usr/local/bin/ffprobe \
+ && curl -fsSL --retry 5 https://github.com/SaladTechnologies/salad-cloud-job-queue-worker/releases/download/v0.7.0/salad-http-job-queue-worker_x86_64.tar.gz -o /tmp/qw.tgz \
+ && echo "074a329cf6462e77fc7b72100f59d8a690831456d9420186a834a8f30634c9e4  /tmp/qw.tgz" | sha256sum -c - \
+ && mkdir -p /tmp/qw && tar -xzf /tmp/qw.tgz -C /tmp/qw \
+ && find /tmp/qw -type f -name salad-http-job-queue-worker -exec cp {} /usr/local/bin/salad-http-job-queue-worker \; \
+ && rm -rf /tmp/qw /tmp/qw.tgz \
+ && (python -m pip install --no-cache-dir fastapi uvicorn httpx pillow || uv pip install --system fastapi uvicorn httpx pillow) \
+ && python -c "import fastapi, uvicorn, httpx, PIL; print('fastapi', fastapi.__version__, 'uvicorn', uvicorn.__version__)" \
+ && chmod 755 /opt/worker/bootstrap.sh /opt/worker/run.sh /usr/local/bin/salad-http-job-queue-worker \
+ && mkdir -p /opt/ComfyUI/models/diffusion_models /opt/ComfyUI/models/text_encoders /opt/ComfyUI/models/vae
+
+RUN curl -fL --retry 5 --retry-delay 3 \
+    -o /opt/ComfyUI/models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors \
+    https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors \
+ && test "$(stat -c %s /opt/ComfyUI/models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors)" = "9999658848"
+
+RUN curl -fL --retry 5 --retry-delay 3 \
+    -o /opt/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors \
+    https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors \
+ && test "$(stat -c %s /opt/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors)" = "6735906897"
+
+RUN curl -fL --retry 5 --retry-delay 3 \
+    -o /opt/ComfyUI/models/vae/wan2.2_vae.safetensors \
+    https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors \
+ && test "$(stat -c %s /opt/ComfyUI/models/vae/wan2.2_vae.safetensors)" = "1409400960" \
+ && chmod -R a+rX /opt/ComfyUI/models /opt/worker
+
+ENV COMFYUI_DIR=/opt/ComfyUI
+WORKDIR /opt/worker
+CMD ["bash", "/opt/worker/bootstrap.sh"]
