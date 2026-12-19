@@ -34,6 +34,12 @@ RUN curl -fL --retry 5 --retry-delay 3 \
     -o /opt/ComfyUI/models/vae/ae.safetensors \
     https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors \
  && test "$(stat -c %s /opt/ComfyUI/models/vae/ae.safetensors)" = "335304388" \
+ && mkdir -p /opt/ComfyUI/models/loras \
+ && curl -fL --retry 5 --retry-delay 3 \
+    -o /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors \
+    https://huggingface.co/Danrisi/Lenovo_UltraReal_Chroma/resolve/main/lenovo_chroma.safetensors \
+ && test "$(stat -c %s /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors)" = "112125552" \
+ && echo "df934b1a366206daa3b5dcfef7c84efd9e75ca19d00867d7fe24fa2bb233fdc9  /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors" | sha256sum -c - \
  && chmod -R a+rX /opt/ComfyUI/models /opt/worker
 
 ENV COMFYUI_DIR=/opt/ComfyUI

@@ -18,7 +18,8 @@ permissions:
   packages: write
 jobs:
   build-video:
-    if: github.event_name == 'push' || inputs.target == 'video' || inputs.target == 'both'
+    # Push builds are off so an image-only change does not rebuild the video worker.
+    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'video' || inputs.target == 'both')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +47,7 @@ jobs:
           tags: ghcr.io/${{ github.repository_owner }}/nocturne-worker-video:v1
 
   build-image:
-    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'image' || inputs.target == 'both')
+    if: github.event_name == 'push' || inputs.target == 'image' || inputs.target == 'both'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,4 +72,6 @@ jobs:
           file: Dockerfile.image
           push: true
           provenance: false
-          tags: ghcr.io/${{ github.repository_owner }}/nocturne-worker-image:v1
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/nocturne-worker-image:v2
+            ghcr.io/${{ github.repository_owner }}/nocturne-worker-image:latest

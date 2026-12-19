@@ -61,7 +61,7 @@ def prepare(job: dict, image_name: str | None = None) -> dict:
             anime_job["prompt"] = f"anime style, high quality anime illustration, {raw_p}" if raw_p else "anime style, high quality anime illustration"
         _patch_chroma(prompt, anime_job)
     elif model == "chroma1-hd":
-        _patch_chroma(prompt, job)
+        _patch_chroma(prompt, job, realism_lora=True)
     elif model == "wan22-5b":
         _patch_wan5(prompt, job, image_name or "input.png")
     elif model == "wan22-14b":
@@ -99,18 +99,35 @@ def _patch_wai(prompt: dict, job: dict) -> None:
         prompt["6"]["inputs"]["model"] = ["2", 0]
 
 
-def _patch_chroma(prompt: dict, job: dict) -> None:
+# Default realism LoRA for photo jobs (chroma1-hd only; anime jobs never load it).
+REALISM_LORA = "chroma_ultrareal.safetensors"
+REALISM_LORA_STRENGTH = 0.7
+
+
+def _patch_chroma(prompt: dict, job: dict, realism_lora: bool = False) -> None:
     prompt["4"]["inputs"]["text"] = job.get("prompt") or ""
     prompt["6"]["inputs"]["text"] = job.get("negativePrompt") or ""
     prompt["7"]["inputs"]["width"] = int(job["width"])
     prompt["7"]["inputs"]["height"] = int(job["height"])
     prompt["9"]["inputs"]["seed"] = int(job["seed"])
     prompt["9"]["inputs"]["steps"] = int(job.get("steps") or 25)
+    model_src = ["1", 0]
+    if realism_lora:
+        prompt["13"] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {
+                "model": model_src,
+                "lora_name": REALISM_LORA,
+                "strength_model": REALISM_LORA_STRENGTH,
+            },
+        }
+        model_src = ["13", 0]
+        prompt["8"]["inputs"]["model"] = model_src
     if _lora_name(job):
         prompt["12"] = {
             "class_type": "LoraLoaderModelOnly",
             "inputs": {
-                "model": ["1", 0],
+                "model": model_src,
                 "lora_name": _lora_name(job),
                 "strength_model": float(job.get("loraStrength") or 0.8),
             },
