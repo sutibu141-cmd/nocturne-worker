@@ -26,7 +26,12 @@ WAN22 = f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files"
 ZIMAGE = f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files"
 
 # Runtime-only models stored under RUNTIME_MODELS_DIR and symlinked into MODELS_DIR.
-RUNTIME_ONLY = {"waiIllustriousSDXL.safetensors"}
+RUNTIME_ONLY = {
+    "waiIllustriousSDXL.safetensors",
+    "Chroma1-HD-fp8mixed.safetensors",
+    "t5xxl_fp8_e4m3fn_scaled.safetensors",
+    "chroma_ultrareal.safetensors",
+}
 
 # name -> (folder, url, expected size in bytes or None)
 FILES: dict[str, tuple[str, str, int | None]] = {
@@ -49,6 +54,11 @@ FILES: dict[str, tuple[str, str, int | None]] = {
         "text_encoders",
         f"{HF}/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn_scaled.safetensors",
         5157348688,
+    ),
+    "chroma_ultrareal.safetensors": (
+        "loras",
+        f"{HF}/Danrisi/Lenovo_UltraReal_Chroma/resolve/main/lenovo_chroma.safetensors",
+        112125552,
     ),
     "ae.safetensors": (
         "vae",
@@ -119,6 +129,7 @@ REQUIRED: dict[str, list[str]] = {
     "chroma1-hd": [
         "Chroma1-HD-fp8mixed.safetensors",
         "t5xxl_fp8_e4m3fn_scaled.safetensors",
+        "chroma_ultrareal.safetensors",
         "ae.safetensors",
     ],
     "wai-illustrious": [

@@ -1,11 +1,12 @@
-# Nocturne image worker v3: ComfyUI + worker code + Apache 2.0 weights (Z-Image-Turbo + Chroma1-HD) baked in.
-# WAI-Illustrious SDXL is downloaded on demand at runtime into /tmp/models/checkpoints/.
+# Nocturne image worker v4 (lightweight): ComfyUI + worker code + Z-Image-Turbo (Apache 2.0) baked in.
+# Chroma1-HD (+ T5-XXL + Lenovo UltraReal LoRA) and WAI-Illustrious SDXL are downloaded on demand at runtime into /tmp/models/.
 FROM ghcr.io/saladtechnologies/comfyui-api:latest
 
 LABEL org.opencontainers.image.source="https://github.com/sutibu141-cmd/nocturne-worker"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 
 COPY worker/ /opt/worker/
+COPY worker/extra_model_paths.yaml /opt/ComfyUI/extra_model_paths.yaml
 COPY licenses/ /licenses/
 
 RUN apt-get update \
@@ -21,9 +22,10 @@ RUN apt-get update \
  && (python -m pip install --no-cache-dir fastapi uvicorn httpx pillow || uv pip install --system fastapi uvicorn httpx pillow) \
  && python -c "import fastapi, uvicorn, httpx, PIL; print('fastapi', fastapi.__version__, 'uvicorn', uvicorn.__version__)" \
  && chmod 755 /opt/worker/bootstrap.sh /opt/worker/run.sh /usr/local/bin/salad-http-job-queue-worker \
- && mkdir -p /opt/ComfyUI/models/diffusion_models /opt/ComfyUI/models/text_encoders /opt/ComfyUI/models/vae /opt/ComfyUI/models/loras /opt/ComfyUI/models/checkpoints /tmp/models/checkpoints
+ && mkdir -p /opt/ComfyUI/models/diffusion_models /opt/ComfyUI/models/text_encoders /opt/ComfyUI/models/vae /opt/ComfyUI/models/loras /opt/ComfyUI/models/checkpoints \
+    /tmp/models/diffusion_models /tmp/models/text_encoders /tmp/models/loras /tmp/models/checkpoints
 
-# Z-Image-Turbo (Apache 2.0) - Realistic fast default
+# Z-Image-Turbo (Apache 2.0) - Realistic fast default (baked for fast cold start)
 RUN curl -fL --retry 5 --retry-delay 3 \
     -o /opt/ComfyUI/models/diffusion_models/z_image_turbo_bf16.safetensors \
     https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors \
@@ -35,27 +37,11 @@ RUN curl -fL --retry 5 --retry-delay 3 \
  && test "$(stat -c %s /opt/ComfyUI/models/text_encoders/qwen_3_4b_fp8_mixed.safetensors)" = "5631994051" \
  && echo "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15  /opt/ComfyUI/models/text_encoders/qwen_3_4b_fp8_mixed.safetensors" | sha256sum -c -
 
-# Chroma1-HD (Apache 2.0) - Realistic high-detail secondary
-RUN curl -fL --retry 5 --retry-delay 3 \
-    -o /opt/ComfyUI/models/diffusion_models/Chroma1-HD-fp8mixed.safetensors \
-    https://huggingface.co/Comfy-Org/Chroma1-HD_repackaged/resolve/main/split_files/diffusion_models/Chroma1-HD-fp8mixed.safetensors \
- && test "$(stat -c %s /opt/ComfyUI/models/diffusion_models/Chroma1-HD-fp8mixed.safetensors)" = "9193379316"
-
-RUN curl -fL --retry 5 --retry-delay 3 \
-    -o /opt/ComfyUI/models/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors \
-    https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn_scaled.safetensors \
- && test "$(stat -c %s /opt/ComfyUI/models/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors)" = "5157348688"
-
-# Shared VAE (ae.safetensors) + Lenovo UltraReal Chroma LoRA (Apache 2.0)
+# Shared VAE (ae.safetensors, Apache 2.0)
 RUN curl -fL --retry 5 --retry-delay 3 \
     -o /opt/ComfyUI/models/vae/ae.safetensors \
     https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors \
  && test "$(stat -c %s /opt/ComfyUI/models/vae/ae.safetensors)" = "335304388" \
- && curl -fL --retry 5 --retry-delay 3 \
-    -o /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors \
-    https://huggingface.co/Danrisi/Lenovo_UltraReal_Chroma/resolve/main/lenovo_chroma.safetensors \
- && test "$(stat -c %s /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors)" = "112125552" \
- && echo "df934b1a366206daa3b5dcfef7c84efd9e75ca19d00867d7fe24fa2bb233fdc9  /opt/ComfyUI/models/loras/chroma_ultrareal.safetensors" | sha256sum -c - \
  && chmod -R a+rX /opt/ComfyUI/models /opt/worker /licenses
 
 ENV COMFYUI_DIR=/opt/ComfyUI
