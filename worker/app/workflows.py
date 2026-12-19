@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "workflows"
@@ -37,6 +38,15 @@ def frames_for(model: str, seconds: int = 5) -> tuple[int, int]:
 
 def half_size(width: int, height: int) -> tuple[int, int]:
     return max(16, width // 2 // 16 * 16), max(16, height // 2 // 16 * 16)
+
+
+def wan14_base_size(width: int, height: int, max_pixels: int = 420_000) -> tuple[int, int]:
+    if width * height <= max_pixels:
+        return max(16, width // 16 * 16), max(16, height // 16 * 16)
+    scale = math.sqrt(max_pixels / (width * height))
+    bw = max(16, round(width * scale / 16) * 16)
+    bh = max(16, round(height * scale / 16) * 16)
+    return bw, bh
 
 
 def motion_prompt(job: dict) -> str:
@@ -165,17 +175,26 @@ def _patch_wan5(prompt: dict, job: dict, image_name: str) -> None:
 
 def _patch_wan14(prompt: dict, job: dict, image_name: str) -> None:
     frames, fps = frames_for("wan22-14b", int(job.get("segmentSeconds") or 5))
-    width, height = half_size(int(job["width"]), int(job["height"]))
+    target_w, target_h = int(job["width"]), int(job["height"])
+    width, height = wan14_base_size(target_w, target_h)
+    seed = int(job["seed"])
     prompt["10"]["inputs"]["image"] = image_name
     prompt["12"]["inputs"]["text"] = motion_prompt(job)
     prompt["13"]["inputs"]["text"] = job.get("negativePrompt") or "static, blurry, flicker, watermark"
     prompt["14"]["inputs"]["width"] = width
     prompt["14"]["inputs"]["height"] = height
     prompt["14"]["inputs"]["length"] = frames
-    prompt["15"]["inputs"]["noise_seed"] = int(job["seed"])
-    prompt["20"]["inputs"]["width"] = int(job["width"])
-    prompt["20"]["inputs"]["height"] = int(job["height"])
+    prompt["15"]["inputs"]["noise_seed"] = seed
+    prompt["26"]["inputs"]["noise_seed"] = seed
+    prompt["16"]["inputs"]["noise_seed"] = seed
     prompt["21"]["inputs"]["fps"] = fps
+    if width == target_w and height == target_h:
+        prompt["21"]["inputs"]["images"] = ["17", 0]
+        for k in ("18", "19", "20"):
+            prompt.pop(k, None)
+    else:
+        prompt["20"]["inputs"]["width"] = target_w
+        prompt["20"]["inputs"]["height"] = target_h
     if _lora_name(job):
         strength = float(job.get("loraStrength") or 0.8)
         prompt["30"] = {
@@ -186,8 +205,13 @@ def _patch_wan14(prompt: dict, job: dict, image_name: str) -> None:
             "class_type": "LoraLoaderModelOnly",
             "inputs": {"model": ["5", 0], "lora_name": _lora_name(job), "strength_model": strength},
         }
+        prompt["32"] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {"model": ["1", 0], "lora_name": _lora_name(job), "strength_model": strength},
+        }
         prompt["3"]["inputs"]["model"] = ["30", 0]
         prompt["6"]["inputs"]["model"] = ["31", 0]
+        prompt["25"]["inputs"]["model"] = ["32", 0]
 
 
 def _require_links(prompt: dict) -> None:

@@ -45,7 +45,7 @@ jobs:
           push: true
           provenance: false
           tags: |
-            ghcr.io/${{ github.repository_owner }}/nocturne-worker-video:v2
+            ghcr.io/${{ github.repository_owner }}/nocturne-worker-video:v3
             ghcr.io/${{ github.repository_owner }}/nocturne-worker-video:latest
 
   build-image:

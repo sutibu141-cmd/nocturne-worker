@@ -31,6 +31,9 @@ RUNTIME_ONLY = {
     "Chroma1-HD-fp8mixed.safetensors",
     "t5xxl_fp8_e4m3fn_scaled.safetensors",
     "chroma_ultrareal.safetensors",
+    "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+    "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+    "Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors",
 }
 
 # name -> (folder, url, expected size in bytes or None)
@@ -78,6 +81,11 @@ FILES: dict[str, tuple[str, str, int | None]] = {
         "diffusion_models",
         f"{WAN22}/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
         9999658848,
+    ),
+    "Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors": (
+        "diffusion_models",
+        f"{HF}/Kijai/WanVideo_comfy_fp8_scaled/resolve/main/TI2V/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors",
+        5277255650,
     ),
     "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors": (
         "diffusion_models",
@@ -135,7 +143,7 @@ REQUIRED: dict[str, list[str]] = {
     "wai-illustrious": [
         "waiIllustriousSDXL.safetensors",
     ],
-    "wan22-5b": ["wan2.2_ti2v_5B_fp16.safetensors", *WAN_TEXT, "wan2.2_vae.safetensors"],
+    "wan22-5b": ["Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors", *WAN_TEXT, "wan2.2_vae.safetensors"],
     "wan22-14b": [
         "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
         "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
@@ -143,7 +151,6 @@ REQUIRED: dict[str, list[str]] = {
         "wan_2.1_vae.safetensors",
         "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
         "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-        "clip_vision_h.safetensors",
         "RealESRGAN_x2plus.pth",
     ],
 }
@@ -278,11 +285,12 @@ def prefetch_default() -> None:
     if not names:
         return
 
-    def run() -> None:
-        for n in names:
-            try:
-                ensure_file(n)
-            except ModelError as exc:
-                print(f"[models] prefetch failed: {exc}", flush=True)
+    def run_one(n: str) -> None:
+        try:
+            ensure_file(n)
+        except ModelError as exc:
+            print(f"[models] prefetch failed: {exc}", flush=True)
 
-    threading.Thread(target=run, daemon=True).start()
+    for n in dict.fromkeys(names):
+        if not is_ready(n):
+            threading.Thread(target=run_one, args=(n,), daemon=True).start()

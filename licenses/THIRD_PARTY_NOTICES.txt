@@ -55,3 +55,15 @@ Each component remains subject to its respective upstream license.
    - Repackaged for ComfyUI: Comfy-Org
    - Source: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
    - License: Apache License 2.0
+
+10. Wan 2.2 I2V-A14B (FP8 Scaled), Wan 2.1 VAE, & Wan 2.2 LightX2V 4-Step LoRAs
+   - Upstream authors: Alibaba Wan Team / LightX2V Team
+   - Repackaged for ComfyUI: Comfy-Org
+   - Upstream sources: https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B, https://huggingface.co/lightx2v/Wan2.2-Lightning
+   - Repackaged weights: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+   - License: Apache License 2.0
+
+11. Real-ESRGAN (RealESRGAN_x2plus)
+   - Upstream authors: Xintao Wang et al. (Tencent ARC)
+   - Source: https://github.com/xinntao/Real-ESRGAN
+   - License: BSD 3-Clause License
