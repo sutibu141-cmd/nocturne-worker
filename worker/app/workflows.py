@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import copy
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "workflows"
 
 TEMPLATES = {
-    "wai-illustrious": "chroma1_hd.json",
+    "z-image-turbo": "z_image_turbo.json",
     "chroma1-hd": "chroma1_hd.json",
+    "wai-illustrious": "wai_illustrious_sdxl.json",
     "wan22-5b": "wan22_5b_i2v.json",
     "wan22-14b": "wan22_14b_lightning_upscale.json",
 }
@@ -51,15 +51,13 @@ def motion_prompt(job: dict) -> str:
 
 
 def prepare(job: dict, image_name: str | None = None) -> dict:
-    model = job["model"]
+    model = job.get("model") or "z-image-turbo"
     graph = load_template(model)
     prompt = graph
-    if model == "wai-illustrious":
-        anime_job = dict(job)
-        raw_p = (anime_job.get("prompt") or "").strip()
-        if "anime" not in raw_p.lower():
-            anime_job["prompt"] = f"anime style, high quality anime illustration, {raw_p}" if raw_p else "anime style, high quality anime illustration"
-        _patch_chroma(prompt, anime_job)
+    if model == "z-image-turbo":
+        _patch_z_image(prompt, job)
+    elif model == "wai-illustrious":
+        _patch_wai(prompt, job)
     elif model == "chroma1-hd":
         _patch_chroma(prompt, job, realism_lora=True)
     elif model == "wan22-5b":
@@ -74,6 +72,24 @@ def prepare(job: dict, image_name: str | None = None) -> dict:
 
 def _lora_name(job: dict) -> str:
     return (job.get("lora") or "").strip()
+
+
+def _patch_z_image(prompt: dict, job: dict) -> None:
+    prompt["4"]["inputs"]["text"] = job.get("prompt") or ""
+    prompt["6"]["inputs"]["width"] = int(job["width"])
+    prompt["6"]["inputs"]["height"] = int(job["height"])
+    prompt["8"]["inputs"]["seed"] = int(job["seed"])
+    prompt["8"]["inputs"]["steps"] = int(job.get("steps") or 8)
+    if _lora_name(job):
+        prompt["12"] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {
+                "model": ["1", 0],
+                "lora_name": _lora_name(job),
+                "strength_model": float(job.get("loraStrength") or 0.8),
+            },
+        }
+        prompt["7"]["inputs"]["model"] = ["12", 0]
 
 
 def _patch_wai(prompt: dict, job: dict) -> None:
@@ -99,9 +115,9 @@ def _patch_wai(prompt: dict, job: dict) -> None:
         prompt["6"]["inputs"]["model"] = ["2", 0]
 
 
-# Default realism LoRA for photo jobs (chroma1-hd only; anime jobs never load it).
+# Default realism LoRA for Chroma1-HD high-detail photo jobs (author recommended strength 1.0).
 REALISM_LORA = "chroma_ultrareal.safetensors"
-REALISM_LORA_STRENGTH = 0.7
+REALISM_LORA_STRENGTH = 1.0
 
 
 def _patch_chroma(prompt: dict, job: dict, realism_lora: bool = False) -> None:
@@ -110,7 +126,7 @@ def _patch_chroma(prompt: dict, job: dict, realism_lora: bool = False) -> None:
     prompt["7"]["inputs"]["width"] = int(job["width"])
     prompt["7"]["inputs"]["height"] = int(job["height"])
     prompt["9"]["inputs"]["seed"] = int(job["seed"])
-    prompt["9"]["inputs"]["steps"] = int(job.get("steps") or 25)
+    prompt["9"]["inputs"]["steps"] = int(job.get("steps") or 36)
     model_src = ["1", 0]
     if realism_lora:
         prompt["13"] = {
@@ -179,8 +195,4 @@ def _require_links(prompt: dict) -> None:
         for value in node.get("inputs", {}).values():
             if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str):
                 if value[0] not in prompt:
-                    raise WorkflowError(f"{node_id} が存在しないノード {value[0]} を参照しています")
-
-
-def clone_prompt(prompt: dict) -> dict:
-    return copy.deepcopy(prompt)
+                    raise WorkflowError(f"ノード {node_id} の接続先 {value[0]} がありません")

@@ -1,6 +1,9 @@
 """Download model weights on demand, the first time a job needs them.
 
-Files are cached under <COMFYUI_DIR>/models/<folder>/ and reused by later jobs.
+Baked weights live under <COMFYUI_DIR>/models/<folder>/.
+Runtime-only checkpoints (such as WAI-Illustrious SDXL) are downloaded on demand into
+/tmp/models/<folder>/ and symlinked into <COMFYUI_DIR>/models/<folder>/ so they are
+cached across jobs while the container stays warm without being baked into the image.
 A download goes to a .part file and is renamed only when the byte count matches,
 so a half-finished file is never mistaken for a finished one.
 """
@@ -16,12 +19,27 @@ from pathlib import Path
 
 COMFY_DIR = Path(os.environ.get("COMFYUI_DIR", "/opt/ComfyUI"))
 MODELS_DIR = Path(os.environ.get("NOCTURNE_MODELS_DIR", str(COMFY_DIR / "models")))
+RUNTIME_MODELS_DIR = Path(os.environ.get("NOCTURNE_RUNTIME_MODELS_DIR", "/tmp/models"))
 
 HF = "https://huggingface.co"
 WAN22 = f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files"
+ZIMAGE = f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files"
+
+# Runtime-only models stored under RUNTIME_MODELS_DIR and symlinked into MODELS_DIR.
+RUNTIME_ONLY = {"waiIllustriousSDXL.safetensors"}
 
 # name -> (folder, url, expected size in bytes or None)
 FILES: dict[str, tuple[str, str, int | None]] = {
+    "z_image_turbo_bf16.safetensors": (
+        "diffusion_models",
+        f"{ZIMAGE}/diffusion_models/z_image_turbo_bf16.safetensors",
+        12309866400,
+    ),
+    "qwen_3_4b_fp8_mixed.safetensors": (
+        "text_encoders",
+        f"{ZIMAGE}/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+        5631994051,
+    ),
     "Chroma1-HD-fp8mixed.safetensors": (
         "diffusion_models",
         f"{HF}/Comfy-Org/Chroma1-HD_repackaged/resolve/main/split_files/diffusion_models/Chroma1-HD-fp8mixed.safetensors",
@@ -37,14 +55,14 @@ FILES: dict[str, tuple[str, str, int | None]] = {
         f"{HF}/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors",
         335304388,
     ),
-    # Saved under the name the workflow expects, whatever the upstream file is called.
+    # Saved under /tmp/models/checkpoints and symlinked into ComfyUI models/checkpoints at runtime.
     "waiIllustriousSDXL.safetensors": (
         "checkpoints",
         os.environ.get(
             "WAI_CHECKPOINT_URL",
             f"{HF}/LyliaEngine/waiIllustriousSDXL_v170/resolve/main/waiIllustriousSDXL_v170.safetensors",
         ),
-        None,
+        6938040682,
     ),
     "wan2.2_ti2v_5B_fp16.safetensors": (
         "diffusion_models",
@@ -93,15 +111,18 @@ FILES: dict[str, tuple[str, str, int | None]] = {
 WAN_TEXT = ["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]
 
 REQUIRED: dict[str, list[str]] = {
+    "z-image-turbo": [
+        "z_image_turbo_bf16.safetensors",
+        "qwen_3_4b_fp8_mixed.safetensors",
+        "ae.safetensors",
+    ],
     "chroma1-hd": [
         "Chroma1-HD-fp8mixed.safetensors",
         "t5xxl_fp8_e4m3fn_scaled.safetensors",
         "ae.safetensors",
     ],
     "wai-illustrious": [
-        "Chroma1-HD-fp8mixed.safetensors",
-        "t5xxl_fp8_e4m3fn_scaled.safetensors",
-        "ae.safetensors",
+        "waiIllustriousSDXL.safetensors",
     ],
     "wan22-5b": ["wan2.2_ti2v_5B_fp16.safetensors", *WAN_TEXT, "wan2.2_vae.safetensors"],
     "wan22-14b": [
@@ -126,7 +147,27 @@ class ModelError(RuntimeError):
 
 def path_for(name: str) -> Path:
     folder = FILES[name][0]
+    if name in RUNTIME_ONLY:
+        return RUNTIME_MODELS_DIR / folder / name
     return MODELS_DIR / folder / name
+
+
+def comfy_path_for(name: str) -> Path:
+    folder = FILES[name][0]
+    return MODELS_DIR / folder / name
+
+
+def _ensure_symlink(name: str) -> None:
+    if name not in RUNTIME_ONLY:
+        return
+    src = path_for(name)
+    link = comfy_path_for(name)
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if link.is_symlink() and link.resolve() == src.resolve():
+        return
+    if link.exists() or link.is_symlink():
+        link.unlink()
+    link.symlink_to(src)
 
 
 def is_ready(name: str) -> bool:
@@ -134,7 +175,11 @@ def is_ready(name: str) -> bool:
     if not path.is_file() or path.stat().st_size == 0:
         return False
     expected = FILES[name][2]
-    return expected is None or path.stat().st_size == expected
+    if expected is not None and path.stat().st_size != expected:
+        return False
+    if name in RUNTIME_ONLY:
+        _ensure_symlink(name)
+    return True
 
 
 def _download(name: str) -> None:
@@ -147,10 +192,10 @@ def _download(name: str) -> None:
         raise ModelError(f"ディスクの空きが足りません: {name}")
     _state[name] = "downloading"
     started = time.time()
-    print(f"[models] downloading {name}", flush=True)
-    request = urllib.request.Request(url, headers={"User-Agent": "nocturne-worker/2"})
+    print(f"[models] downloading {name} -> {dest}", flush=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "nocturne-worker/3"})
     try:
-        with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as out:
+        with urllib.request.urlopen(request, timeout=180) as response, open(part, "wb") as out:
             shutil.copyfileobj(response, out, length=8 * 1024 * 1024)
     except Exception as exc:  # network errors, 404, timeouts
         part.unlink(missing_ok=True)
@@ -162,6 +207,7 @@ def _download(name: str) -> None:
         _state[name] = "error"
         raise ModelError(f"モデルのサイズが合いません: {name} ({size} != {expected})")
     part.replace(dest)
+    _ensure_symlink(name)
     _state[name] = "ready"
     print(f"[models] ready {name} ({size} bytes, {time.time() - started:.0f}s)", flush=True)
 
@@ -176,13 +222,8 @@ def ensure_file(name: str) -> None:
 def needed_for(job: dict) -> list[str]:
     if job.get("task") == "concat":
         return []
-    model = str(job.get("model") or "")
-    names = list(REQUIRED.get(model, []))
-    lora = str(job.get("lora") or "").strip()
-    if lora:
-        # Optional user LoRA: only used if it is already on disk under models/loras.
-        pass
-    return names
+    model = str(job.get("model") or "z-image-turbo")
+    return list(REQUIRED.get(model, []))
 
 
 def ensure_models(job: dict) -> None:
@@ -220,7 +261,7 @@ def model_status() -> dict:
 
 
 def prefetch_default() -> None:
-    """Optionally warm one model in the background (PREFETCH_MODELS=chroma1-hd,wai-illustrious)."""
+    """Optionally warm one model in the background (PREFETCH_MODELS=z-image-turbo,chroma1-hd)."""
     wanted = [m.strip() for m in os.environ.get("PREFETCH_MODELS", "").split(",") if m.strip()]
     names = [n for m in wanted for n in REQUIRED.get(m, [])]
     if not names:

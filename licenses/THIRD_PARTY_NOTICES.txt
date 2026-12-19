@@ -1,0 +1,44 @@
+THIRD-PARTY SOFTWARE AND MODEL NOTICES
+
+This container image packages the following upstream open-source projects and model weights.
+Each component remains subject to its respective upstream license.
+
+1. Z-Image-Turbo
+   - Upstream authors: Alibaba Tongyi-MAI (Tongyi Lab)
+   - Repackaged for ComfyUI: Comfy-Org
+   - Source: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+   - Repackaged weights: https://huggingface.co/Comfy-Org/z_image_turbo
+   - License: Apache License 2.0
+
+2. Qwen3-4B Text Encoder (qwen_3_4b_fp8_mixed.safetensors)
+   - Upstream authors: Alibaba Qwen Team
+   - Repackaged for ComfyUI: Comfy-Org
+   - Source: https://huggingface.co/Comfy-Org/z_image_turbo
+   - License: Apache License 2.0
+
+3. Chroma1-HD
+   - Upstream authors: Lodestone
+   - Repackaged for ComfyUI: Comfy-Org
+   - Source: https://huggingface.co/lodestones/Chroma1-HD
+   - Repackaged weights: https://huggingface.co/Comfy-Org/Chroma1-HD_repackaged
+   - License: Apache License 2.0
+
+4. Lenovo UltraReal Chroma LoRA
+   - Upstream author: Danrisi
+   - Source: https://huggingface.co/Danrisi/Lenovo_UltraReal_Chroma
+   - License: Apache License 2.0
+
+5. T5-XXL Text Encoder (t5xxl_fp8_e4m3fn_scaled.safetensors)
+   - Upstream authors: Google Research (T5) / comfyanonymous repackaging
+   - Source: https://huggingface.co/comfyanonymous/flux_text_encoders
+   - License: Apache License 2.0
+
+6. Lumina Image 2.0 VAE (ae.safetensors)
+   - Repackaged for ComfyUI: Comfy-Org
+   - Source: https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged
+   - License: Apache License 2.0
+
+7. ComfyUI & Base Container Runtime
+   - ComfyUI: https://github.com/comfyanonymous/ComfyUI (GPL-3.0)
+   - SaladTechnologies comfyui-api: https://github.com/SaladTechnologies/comfyui-api
+   - SaladTechnologies salad-cloud-job-queue-worker: https://github.com/SaladTechnologies/salad-cloud-job-queue-worker (MIT)

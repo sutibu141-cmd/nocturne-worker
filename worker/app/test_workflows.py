@@ -1,9 +1,24 @@
 import unittest
 
-from app.workflows import frames_for, motion_prompt, prepare
+from app.workflows import REALISM_LORA_STRENGTH, frames_for, motion_prompt, prepare
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_z_image_turbo_workflow(self) -> None:
+        job = {
+            "model": "z-image-turbo",
+            "prompt": "sunny cafe in Tokyo",
+            "width": 1024,
+            "height": 1024,
+            "seed": 42,
+        }
+        graph = prepare(job)
+        self.assertEqual(graph["4"]["inputs"]["text"], "sunny cafe in Tokyo")
+        self.assertEqual(graph["8"]["inputs"]["steps"], 8)
+        self.assertEqual(graph["8"]["inputs"]["cfg"], 1.0)
+        self.assertEqual(graph["8"]["inputs"]["sampler_name"], "res_multistep")
+        self.assertEqual(graph["8"]["inputs"]["negative"], ["5", 0])
+
     def test_templates_link_to_real_nodes(self) -> None:
         job = {
             "model": "wai-illustrious",
@@ -11,7 +26,7 @@ class WorkflowTests(unittest.TestCase):
             "negativePrompt": "blur",
             "width": 832,
             "height": 1216,
-            "steps": 20,
+            "steps": 28,
             "seed": 4,
             "lora": "coat.safetensors",
             "loraStrength": 0.7,
@@ -20,8 +35,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(graph["3"]["inputs"]["text"], "雨")
         self.assertEqual(graph["6"]["inputs"]["model"], ["2", 0])
 
-        photo = prepare({**job, "model": "chroma1-hd", "lora": ""})
+        photo = prepare({**job, "model": "chroma1-hd", "lora": "", "steps": None})
         self.assertEqual(photo["9"]["inputs"]["seed"], 4)
+        self.assertEqual(photo["9"]["inputs"]["steps"], 36)
+        self.assertEqual(photo["13"]["inputs"]["strength_model"], REALISM_LORA_STRENGTH)
+        self.assertEqual(REALISM_LORA_STRENGTH, 1.0)
         self.assertNotIn("12", photo)
 
     def test_video_segment_prompt_and_frame_count(self) -> None:

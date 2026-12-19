@@ -1,5 +1,5 @@
 {
-  "_note": "Chroma1-HD official ComfyUI workflow (T5TokenizerOptions + ModelSamplingAuraFlow shift=1 + real CFG 3.5 + euler/beta, no FluxGuidance).",
+  "_note": "Chroma1-HD official ComfyUI workflow (T5TokenizerOptions + ModelSamplingAuraFlow shift=1 + real CFG 3.5 + euler/beta, 36 steps, Lenovo UltraReal LoRA 1.0 injected in workflows.py).",
   "1": {
     "class_type": "UNETLoader",
     "inputs": { "unet_name": "Chroma1-HD-fp8mixed.safetensors", "weight_dtype": "default" }
@@ -36,7 +36,7 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 0,
-      "steps": 26,
+      "steps": 36,
       "cfg": 3.5,
       "sampler_name": "euler",
       "scheduler": "beta",
