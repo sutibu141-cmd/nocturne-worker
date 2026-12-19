@@ -57,6 +57,8 @@ class WorkflowTests(unittest.TestCase):
         }
         self.assertIn("seamless continuation", motion_prompt(job))
         graph = prepare(job, "frame.png")
+        self.assertEqual(graph["1"]["inputs"]["unet_name"], "Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors")
+        self.assertEqual(graph["2"]["inputs"]["clip_name"], "umt5_xxl_fp8_e4m3fn_scaled.safetensors")
         self.assertEqual(graph["7"]["inputs"]["image"], "frame.png")
         self.assertEqual(graph["8"]["inputs"]["length"], 121)
         self.assertEqual(graph["9"]["inputs"]["seed"], 9)

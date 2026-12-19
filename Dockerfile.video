@@ -1,9 +1,11 @@
-# Nocturne video worker: ComfyUI + worker code + weights baked in.
+# Nocturne video worker v2: ComfyUI + worker code + lightweight FP8 Apache 2.0 weights baked in.
 FROM ghcr.io/saladtechnologies/comfyui-api:latest
 
 LABEL org.opencontainers.image.source="https://github.com/sutibu141-cmd/nocturne-worker"
+LABEL org.opencontainers.image.licenses="Apache-2.0"
 
 COPY worker/ /opt/worker/
+COPY licenses/ /licenses/
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
@@ -20,21 +22,24 @@ RUN apt-get update \
  && chmod 755 /opt/worker/bootstrap.sh /opt/worker/run.sh /usr/local/bin/salad-http-job-queue-worker \
  && mkdir -p /opt/ComfyUI/models/diffusion_models /opt/ComfyUI/models/text_encoders /opt/ComfyUI/models/vae
 
+# Wan 2.2 TI2V-5B scaled FP8 (Apache 2.0, ~4.91 GiB vs ~9.31 GiB FP16)
 RUN curl -fL --retry 5 --retry-delay 3 \
-    -o /opt/ComfyUI/models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors \
-    https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors \
- && test "$(stat -c %s /opt/ComfyUI/models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors)" = "9999658848"
+    -o /opt/ComfyUI/models/diffusion_models/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors \
+    https://huggingface.co/Kijai/WanVideo_comfy_fp8_scaled/resolve/main/TI2V/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors \
+ && test "$(stat -c %s /opt/ComfyUI/models/diffusion_models/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors)" = "5277255650"
 
+# UMT5-XXL scaled FP8 text encoder (Apache 2.0, ~6.27 GiB)
 RUN curl -fL --retry 5 --retry-delay 3 \
     -o /opt/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors \
     https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors \
  && test "$(stat -c %s /opt/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors)" = "6735906897"
 
+# Wan 2.2 VAE (Apache 2.0, ~1.31 GiB)
 RUN curl -fL --retry 5 --retry-delay 3 \
     -o /opt/ComfyUI/models/vae/wan2.2_vae.safetensors \
     https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors \
  && test "$(stat -c %s /opt/ComfyUI/models/vae/wan2.2_vae.safetensors)" = "1409400960" \
- && chmod -R a+rX /opt/ComfyUI/models /opt/worker
+ && chmod -R a+rX /opt/ComfyUI/models /opt/worker /licenses
 
 ENV COMFYUI_DIR=/opt/ComfyUI
 WORKDIR /opt/worker

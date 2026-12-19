@@ -42,3 +42,16 @@ Each component remains subject to its respective upstream license.
    - ComfyUI: https://github.com/comfyanonymous/ComfyUI (GPL-3.0)
    - SaladTechnologies comfyui-api: https://github.com/SaladTechnologies/comfyui-api
    - SaladTechnologies salad-cloud-job-queue-worker: https://github.com/SaladTechnologies/salad-cloud-job-queue-worker (MIT)
+
+8. Wan 2.2 TI2V-5B (FP8 Scaled)
+   - Upstream authors: Alibaba Wan Team
+   - FP8 Scaled repackaging for ComfyUI: Kijai
+   - Upstream source: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+   - FP8 weights: https://huggingface.co/Kijai/WanVideo_comfy_fp8_scaled
+   - License: Apache License 2.0
+
+9. UMT5-XXL Text Encoder (FP8 Scaled) & Wan 2.2 VAE
+   - Upstream authors: Google Research (UMT5) / Alibaba Wan Team (Wan 2.2 VAE)
+   - Repackaged for ComfyUI: Comfy-Org
+   - Source: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+   - License: Apache License 2.0
